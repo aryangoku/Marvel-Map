@@ -17,7 +17,7 @@ try { & $python -m pytest -q tests } finally { Remove-Item Env:CANON_LIVE }
 .\scripts\stack.ps1 check
 ```
 
-The local driver uses bolt://127.0.0.1:7687, the neo4j database and CANON_GRAPH_PASSWORD from the environment or ignored .env. Validate works offline. Apply runs the [migration](../infra/neo4j/migrations/001-schema.cypher) and then writes the seed in one managed transaction. Check is read-only. An empty database should gain 132 nodes and 316 relationships. A replay should create (0, 0). Expect 23 tests with live mode, or 16 passing and 7 skipped without it.
+The local driver uses bolt://127.0.0.1:7687, the neo4j database and CANON_GRAPH_PASSWORD from the environment or ignored .env. Validate works offline. Apply runs the [migration](../infra/neo4j/migrations/001-schema.cypher) and then writes the seed in one managed transaction. Check is read-only. An empty database should gain 132 nodes and 316 relationships. A replay should create (0, 0). The original milestone had 23 tests. See the root README for the current suite totals.
 
 ## Evidence and verification
 

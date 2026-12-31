@@ -1,8 +1,54 @@
 # MARVEL CANON MAP
 
-Unofficial fan project • Milestone 2 • Iron Man (2008) evidence graph
+CanonVerse • Local FastAPI service and first 2D explorer • Unofficial fan project
 
 Explore connections across Marvel stories with inspectable sources, separate continuities and time-aware answers. Start with the Windows setup below, then follow the [Milestone 2 guide](docs/milestone-2.md) to import and inspect the graph. The [evidence register](docs/iron-man-evidence.md) lists the source checks. The [review log](docs/iron-man-review.md) records project owner approval of all 77 items.
+
+![CanonVerse showing the live Tony Stark neighborhood](docs/canonverse.png)
+
+## Run CanonVerse on Windows
+
+Prerequisites are PowerShell 7.3+, Python 3.13, Node 22.14+ with npm, Docker Desktop running Linux containers, and Microsoft Edge for browser tests. See the detailed Windows setup below. Run commands from the repository root. On first use, install dependencies and initialize the database. Later startups can skip bootstrap, npm ci and the seed apply if the same edition is already running.
+
+**Terminal 1 — databases and API**
+
+```powershell
+.\scripts\bootstrap.ps1
+.\scripts\stack.ps1 up
+.\.venv\Scripts\python.exe -m backend.graph apply
+.\.venv\Scripts\python.exe -m uvicorn backend.api:app --host 127.0.0.1 --port 8000
+```
+
+**Terminal 2 — frontend**
+
+```powershell
+Set-Location frontend
+npm.cmd ci
+npm.cmd run dev
+```
+
+Open [CanonVerse](http://127.0.0.1:5173/), [API documentation](http://127.0.0.1:8000/docs) or [health](http://127.0.0.1:8000/api/health). The API serves 52 domain entities, 76 relationships and four source records. The physical Neo4j graph also contains approval and evidence infrastructure. The API validates the live approved edition on each request. For a 503 check the database and run `python -m backend.graph check` with the virtual environment interpreter. No Neo4j secret belongs in Vite configuration.
+
+- Open **Focus** for a one-hop neighborhood or **Full graph** for the entire edition. Select a node or connection to expand around it. Drag a node to move it, drag empty space to pan, and zoom to reveal more labels. Use the bottom controls to fit or reset.
+- Press Ctrl+K to search. Character denotes a film individual and Concept denotes the abstract identity. On small screens use the upper corner buttons to open the filters and inspector.
+- Select **Evidence** to read claims and open their cited sources. Try **Find path** from Tony Stark to Gwyneth Paltrow. The timeline is intentionally disconnected where no factual edges exist.
+- Stop Vite and Uvicorn with Ctrl+C in each terminal. Stop the database containers using `.\scripts\stack.ps1 stop` from the project root.
+
+**Verification — separate root terminal**
+
+```powershell
+$env:CANON_LIVE = '1'
+try { .\.venv\Scripts\python.exe -m pytest -q tests } finally { Remove-Item Env:CANON_LIVE }
+Push-Location frontend
+try {
+    npm.cmd run build
+    npm.cmd test
+} finally { Pop-Location }
+```
+
+Expect 30 Python tests with live mode, including eight database-backed checks, and five Playwright journeys. Playwright reuses local servers or starts them on the ports above. The database must be running and seeded. Windows uses Edge. Linux CI installs Playwright Chromium. The production build goes to frontend/dist and requires a same-origin /api reverse proxy when hosted.
+
+See the [endpoint and UI guide](docs/explorer.md) and [multi-film identity review](docs/edition-identity.md). This version stays on the approved 2008 film. No AI retrieval or new story data is included.
 
 ## Read in order
 
@@ -34,7 +80,12 @@ Coverage grows independently of feature delivery. After the Infinity Saga, expan
 ```text
 .
 ├── README.md
-├── backend/ (graph.py, seed.py, review.py)
+├── backend/ (api.py, explorer.py, graph.py, seed.py, review.py)
+├── frontend/ (src/, tests/, package.json, package-lock.json)
+├── tests/test_api.py
+├── tests/integration/test_http.py
+├── docs/explorer.md
+├── docs/edition-identity.md
 ├── data/verified/iron-man-2008/seed.yaml
 ├── infra/neo4j/migrations/001-schema.cypher
 ├── tests/test_seed.py
@@ -71,7 +122,7 @@ Create these directories as their first implementations land. Keep the frontend 
 
 ## Windows setup from scratch
 
-Use PowerShell 7.3 or newer for native argument quoting. Use Git, Python 3.13 with pip, and Docker Desktop with a running Linux engine and Compose v2 or later supporting up --wait. Node and npm can wait until milestone 4. No paid API, GPU, Redis or local Postgres installation is required.
+Use PowerShell 7.3 or newer for native argument quoting. Use Git, Python 3.13 with pip, and Docker Desktop with a running Linux engine and Compose v2 or later supporting up --wait. Install Node.js 22.14 or later with npm for CanonVerse. No paid API, GPU, Redis or local Postgres installation is required.
 
 ### 1. Check prerequisites
 
@@ -94,7 +145,7 @@ winget install --exact --id Docker.DockerDesktop
 
 ### 2. Bootstrap in this checkout
 
-For a different checkout substitute its root path. This part runs without Docker.
+This part runs without Docker.
 
 ```powershell
 # From the root of the cloned repository
@@ -102,7 +153,7 @@ For a different checkout substitute its root path. This part runs without Docker
 git check-ignore .env .venv
 ```
 
-Expected output includes **16 passed, 7 skipped** and both ignored paths. The script creates a virtual environment, installs pinned test dependencies and generates independent random local passwords on first use. It preserves an existing .env. The blank .env.example documents keys only. Keep .env private. A synced folder can copy it even when Git ignores it. Use only disposable local credentials here. Do not post expanded Compose configuration or use these credentials in production.
+Expected output includes **22 passed, 8 skipped** and both ignored paths. The script creates a virtual environment, installs pinned test dependencies and generates independent random local passwords on first use. It preserves an existing .env. The blank .env.example documents keys only. Keep .env private. A synced folder can copy it even when Git ignores it. Use only disposable local credentials here. Do not post expanded Compose configuration or use these credentials in production.
 
 ### 3. Start and validate
 
@@ -118,7 +169,7 @@ The first run downloads pinned images and waits for authenticated probes. Expect
 PASS  Neo4j returned 42 and pgvector returned distance 5.
 ```
 
-The tests perform arithmetic in Cypher and compute Euclidean distance from (0,0) to (3,4) in PostgreSQL. They create no story records. Open [Neo4j Browser](http://127.0.0.1:7474), use bolt://127.0.0.1:7687, username neo4j and CANON_GRAPH_PASSWORD from .env. PostgreSQL listens on 127.0.0.1 port 5432 by default. This Windows checkout uses `CANON_SQL_PORT=15432` in .env because port 5432 was occupied. Run `docker compose port postgres 5432` to see the active host binding. Use database and username canon, password CANON_SQL_PASSWORD.
+The tests perform arithmetic in Cypher and compute Euclidean distance from (0,0) to (3,4) in PostgreSQL. They create no story records. Open [Neo4j Browser](http://127.0.0.1:7474), use bolt://127.0.0.1:7687, username neo4j and CANON_GRAPH_PASSWORD from .env. PostgreSQL listens on 127.0.0.1 port 5432 by default. If 5432 is occupied, set `CANON_SQL_PORT=15432` in .env. Run `docker compose port postgres 5432` to see the active host binding. Use database and username canon, password CANON_SQL_PASSWORD.
 
 ### 4. Restart and regression checks
 
@@ -129,7 +180,7 @@ The tests perform arithmetic in Cypher and compute Euclidean distance from (0,0)
 .\scripts\stack.ps1 stop
 ```
 
-Expect the same query results and 16 offline tests passing and seven live tests skipped. Stop preserves the named volumes. GitHub Actions runs the configuration tests and a start/stop/start cycle on Linux when pushed. A passing local configuration suite alone does not prove image startup.
+Expect the same query results and 22 offline tests passing and eight live tests skipped. Stop preserves the named volumes. GitHub Actions runs the configuration tests and a start/stop/start cycle on Linux when pushed. A passing local configuration suite alone does not prove image startup.
 
 ### Troubleshooting
 
