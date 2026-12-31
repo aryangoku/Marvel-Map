@@ -1,0 +1,40 @@
+name: marvel-canon-map
+services:
+  graph:
+    image: neo4j:2026.11.0@sha256:cc4a557fe6ca37e102b27f2955cacc761d5eb7429d1c7d44da85f3cf28f80fea
+    environment:
+      NEO4J_AUTH: neo4j/${CANON_GRAPH_PASSWORD:?Run scripts/bootstrap.ps1}
+      NEO4J_server_memory_heap_initial__size: 256m
+      NEO4J_server_memory_heap_max__size: 512m
+      NEO4J_server_memory_pagecache_size: 256m
+    ports:
+      - "127.0.0.1:7474:7474"
+      - "127.0.0.1:7687:7687"
+    volumes:
+      - graph-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "NEO4J_USERNAME=neo4j NEO4J_PASSWORD=\"$${NEO4J_AUTH#*/}\" cypher-shell -a bolt://localhost:7687 'RETURN 1;'"]
+      interval: 15s
+      timeout: 12s
+      start_period: 45s
+      retries: 8
+  postgres:
+    image: pgvector/pgvector:1.0.0-pg17-bookworm@sha256:0a878d7e36210c23fc5a08d526a399a0c27726ac33e739e3dbfc78f5dea106ba
+    environment:
+      POSTGRES_DB: canon
+      POSTGRES_USER: canon
+      POSTGRES_PASSWORD: ${CANON_SQL_PASSWORD:?Run scripts/bootstrap.ps1}
+    ports:
+      - "127.0.0.1:${CANON_SQL_PORT:-5432}:5432"
+    volumes:
+      - sql-data:/var/lib/postgresql/data
+      - ./infra/postgres/001-vector.sql:/docker-entrypoint-initdb.d/001-vector.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "PGPASSWORD=\"$$POSTGRES_PASSWORD\" psql -h 127.0.0.1 -U canon -d canon -v ON_ERROR_STOP=1 -c \"SELECT '[1,2]'::vector;\""]
+      interval: 5s
+      timeout: 4s
+      start_period: 15s
+      retries: 12
+volumes:
+  graph-data: {}
+  sql-data: {}
